@@ -136,13 +136,18 @@
         .char.untyped { color: var(--text-dim); }
         .char.correct { color: var(--text-main); text-shadow: 0 0 8px rgba(248,250,252,0.2); }
         .char.incorrect { color: var(--error-color); background-color: var(--error-bg); }
-        .char.opp-marker { box-shadow: inset 0 -3px 0 0 var(--friend), 0 2px 14px 0 var(--friend-glow); border-radius: 3px; }
+        .char.opp-marker { border-radius: 3px; }
         .caret { border-left: 2px solid var(--accent); box-shadow: -2px 0 8px var(--accent-glow); animation: blink 1s infinite cubic-bezier(0.4,0,0.2,1); }
         .caret-static { border-left: 2px solid var(--accent); box-shadow: -2px 0 8px var(--accent-glow); }
         @keyframes blink { 0%,100% { border-color: transparent; box-shadow: none; } 50% { border-color: var(--accent); box-shadow: -2px 0 8px var(--accent-glow); } }
         .shake { animation: shakeError 0.3s cubic-bezier(.36,.07,.19,.97) both; }
         @keyframes shakeError { 10%,90% { transform: translate3d(-1px,0,0); } 20%,80% { transform: translate3d(2px,0,0); } 30%,50%,70% { transform: translate3d(-3px,0,0); } 40%,60% { transform: translate3d(3px,0,0); } }
-        #mobile-input-target { position: absolute; opacity: 0; top: 0; left: 0; height: 100%; width: 100%; z-index: -1; pointer-events: none; }
+        /* Fixed (not absolute) and pinned to a 1x1 box so it's always trivially
+           "in view". If it instead grows with the scrollable typing box, mobile
+           browsers try to auto-scroll that box to reveal the textarea's own
+           (differently-wrapped) caret -- fighting our custom autoScroll() and
+           causing the text to snap back to the top mid-paragraph. */
+        #mobile-input-target { position: fixed; opacity: 0; top: 0; left: 0; height: 1px; width: 1px; overflow: hidden; z-index: -1; pointer-events: none; }
         #focus-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; transition: opacity 0.3s ease; }
         #focus-overlay.hidden { display: none; }
 
@@ -184,7 +189,7 @@
     <div class="screen active" id="lobby-screen">
         <h1 class="text-3xl font-extrabold tracking-tight">FLUID<span class="gradient-text">TYPE</span></h1>
         <div class="field-label">Race Mode</div>
-        <p class="text-[#475569] text-sm max-w-xs text-center leading-relaxed">Challenge a friend to a live typing duel. No servers, no signup &mdash; just a 4-digit code.</p>
+        <p class="text-[#475569] text-sm max-w-xs text-center leading-relaxed">Challenge friends to a live typing race. No servers, no signup &mdash; just a 4-digit code, and anyone with it can join.</p>
         <button class="menu-btn" id="create-room-btn">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
             CREATE ROOM
@@ -212,8 +217,10 @@
             <div class="room-code-box" id="room-code-display">----</div>
             <button class="copy-btn" id="copy-code-btn">COPY</button>
         </div>
-        <p class="text-[#475569] text-sm text-center max-w-xs leading-relaxed">Send this code to your friend. Once they join, you'll pick the race text together.</p>
-        <div class="wait-dots"><div class="wait-dot"></div><div class="wait-dot"></div><div class="wait-dot"></div></div>
+        <p class="text-[#475569] text-sm text-center max-w-xs leading-relaxed">Share this code with anyone you want to race &mdash; there's no limit on how many can join.</p>
+        <div class="flex flex-wrap gap-2 justify-center max-w-xs" id="waiting-players-list"></div>
+        <div class="wait-dots" id="waiting-dots"><div class="wait-dot"></div><div class="wait-dot"></div><div class="wait-dot"></div></div>
+        <button class="menu-btn hidden" id="waiting-continue-btn">CONTINUE &rarr;</button>
         <button class="menu-btn ghost" id="waiting-cancel-btn">CANCEL</button>
     </div>
 
@@ -264,18 +271,8 @@
     <!-- RACE -->
     <div class="screen" id="race-screen">
         <div class="race-wrap">
-            <div class="hud glass-panel">
-                <div class="hud-row">
-                    <div class="hud-avatar me">Y</div>
-                    <div class="hud-track"><div class="hud-fill me" id="my-bar"></div></div>
-                    <span class="hud-wpm" id="my-wpm-badge">0 wpm</span>
-                </div>
-                <div class="hud-divider"><span>VS</span></div>
-                <div class="hud-row">
-                    <div class="hud-avatar friend">F</div>
-                    <div class="hud-track"><div class="hud-fill friend" id="opp-bar"></div></div>
-                    <span class="hud-wpm" id="opp-wpm-badge">0 wpm</span>
-                </div>
+            <div class="hud glass-panel" id="hud">
+                <div id="hud-rows"></div>
             </div>
             <div class="race-stats">
                 <div class="stat-block"><span class="stat-label">WPM</span><span class="stat-value" id="wpm">0</span></div>
@@ -283,7 +280,7 @@
                 <div class="stat-block"><span class="stat-label">Progress</span><span class="stat-value"><span id="progress">0</span><span class="stat-unit">%</span></span></div>
                 <button class="forfeit-link" id="forfeit-btn">give up</button>
             </div>
-            <div class="waiting-banner hidden" id="waiting-finish-banner">Nice! Waiting for your friend to finish&hellip;</div>
+            <div class="waiting-banner hidden" id="waiting-finish-banner">Nice! Waiting for the others to finish&hellip;</div>
             <div id="typing-container" tabindex="0">
                 <textarea id="mobile-input-target" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" disabled></textarea>
                 <div id="text-display" class="flex flex-wrap pointer-events-none"></div>
@@ -301,28 +298,7 @@
     <div class="screen" id="results-screen">
         <div class="result-icon" id="result-icon">&#127942;</div>
         <div class="result-banner" id="result-banner">YOU WIN!</div>
-        <div class="result-cards">
-            <div class="result-card" id="my-result-card">
-                <div class="result-name-row">
-                    <div class="hud-avatar me">Y</div>
-                    <div class="result-name me">YOU</div>
-                    <svg class="result-crown" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16L3 6l5.5 4L12 4l3.5 6L21 6l-2 10H5zm0 2h14v2H5v-2z"></path></svg>
-                </div>
-                <div class="result-metric"><span>WPM</span><b id="res-my-wpm">0</b></div>
-                <div class="result-metric"><span>Accuracy</span><b id="res-my-acc">0%</b></div>
-                <div class="result-metric"><span>Time</span><b id="res-my-time">0s</b></div>
-            </div>
-            <div class="result-card" id="opp-result-card">
-                <div class="result-name-row">
-                    <div class="hud-avatar friend">F</div>
-                    <div class="result-name friend">FRIEND</div>
-                    <svg class="result-crown" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16L3 6l5.5 4L12 4l3.5 6L21 6l-2 10H5zm0 2h14v2H5v-2z"></path></svg>
-                </div>
-                <div class="result-metric"><span>WPM</span><b id="res-opp-wpm">0</b></div>
-                <div class="result-metric"><span>Accuracy</span><b id="res-opp-acc">0%</b></div>
-                <div class="result-metric"><span>Time</span><b id="res-opp-time">0s</b></div>
-            </div>
-        </div>
+        <div class="result-cards" id="result-cards"></div>
         <div class="result-actions">
             <button class="menu-btn" id="rematch-btn">RACE AGAIN</button>
             <div class="text-xs text-[#475569] hidden" id="guest-rematch-note">Ask your host for a rematch</div>
@@ -334,13 +310,30 @@
         const ROOM_PREFIX = 'ft-race-';
 
         const state = {
-            peer: null, conn: null, isHost: false, roomCode: null, connected: false, joining: false, raceStarting: false,
+            peer: null, conn: null, conns: new Map(), isHost: false, roomCode: null, connected: false, joining: false, raceStarting: false,
+            myId: null, hostId: null, players: new Map(), clockOffsets: new Map(),
             rawText: '', charArray: [], difficulty: 1,
             typedArray: [], currentIndex: 0, startTime: null, timerActive: false,
             totalKeystrokes: 0, correctKeystrokes: 0, isTypingStarted: false, isBlocked: false,
-            finished: false, myResult: null, oppResult: null, oppIndex: -1, oppWpm: 0,
-            selectedProvider: 'auto', clockOffset: 0
+            finished: false, myResult: null,
+            selectedProvider: 'auto'
         };
+
+        // Distinct thunder colors assigned to each player by join order (the
+        // host is always position 0). Your own strikes always stay the fixed
+        // accent cyan ("correct"/"wrong" below) so you can instantly tell your
+        // own progress apart from everyone else's.
+        const PLAYER_COLORS = [
+            { key: 'p0', tip: '#fff8db', mid: '#FFD60A', glow: '#F5B700' }, // yellow
+            { key: 'p1', tip: '#f3e8ff', mid: '#A78BFA', glow: '#8B5CF6' }, // purple
+            { key: 'p2', tip: '#d1fae5', mid: '#34D399', glow: '#059669' }, // green
+            { key: 'p3', tip: '#ffedd5', mid: '#FB923C', glow: '#EA580C' }, // orange
+            { key: 'p4', tip: '#fce7f3', mid: '#F472B6', glow: '#DB2777' }, // pink
+            { key: 'p5', tip: '#dbeafe', mid: '#60A5FA', glow: '#2563EB' }, // blue
+            { key: 'p6', tip: '#fee2e2', mid: '#F87171', glow: '#DC2626' }, // red
+            { key: 'p7', tip: '#ccfbf1', mid: '#2DD4BF', glow: '#0D9488' }  // teal
+        ];
+        function colorForPos(pos) { return PLAYER_COLORS[pos % PLAYER_COLORS.length]; }
 
         const els = {
             toast: document.getElementById('toast'),
@@ -362,6 +355,8 @@
             roomCodeDisplay: document.getElementById('room-code-display'),
             copyCodeBtn: document.getElementById('copy-code-btn'),
             waitingCancelBtn: document.getElementById('waiting-cancel-btn'),
+            waitingPlayersList: document.getElementById('waiting-players-list'),
+            waitingContinueBtn: document.getElementById('waiting-continue-btn'),
 
             connectingScreen: document.getElementById('connecting-screen'),
             connectingCode: document.getElementById('connecting-code'),
@@ -383,10 +378,9 @@
             countdownCaption: document.getElementById('countdown-caption'),
 
             raceScreen: document.getElementById('race-screen'),
-            myBar: document.getElementById('my-bar'),
-            myWpmBadge: document.getElementById('my-wpm-badge'),
-            oppBar: document.getElementById('opp-bar'),
-            oppWpmBadge: document.getElementById('opp-wpm-badge'),
+            hudRows: document.getElementById('hud-rows'),
+            myBar: null,
+            myWpmBadge: null,
             wpm: document.getElementById('wpm'),
             accuracy: document.getElementById('accuracy'),
             progress: document.getElementById('progress'),
@@ -401,14 +395,7 @@
             resultsScreen: document.getElementById('results-screen'),
             resultBanner: document.getElementById('result-banner'),
             resultIcon: document.getElementById('result-icon'),
-            myResultCard: document.getElementById('my-result-card'),
-            oppResultCard: document.getElementById('opp-result-card'),
-            resMyWpm: document.getElementById('res-my-wpm'),
-            resMyAcc: document.getElementById('res-my-acc'),
-            resMyTime: document.getElementById('res-my-time'),
-            resOppWpm: document.getElementById('res-opp-wpm'),
-            resOppAcc: document.getElementById('res-opp-acc'),
-            resOppTime: document.getElementById('res-opp-time'),
+            resultCards: document.getElementById('result-cards'),
             rematchBtn: document.getElementById('rematch-btn'),
             guestRematchNote: document.getElementById('guest-rematch-note'),
             exitRoomBtn: document.getElementById('exit-room-btn')
@@ -427,10 +414,11 @@
                 .trim();
         }
 
-        // Trims an overlong AI paragraph down to ~65-70% of its original length,
+        // Trims an overlong AI paragraph down to ~50% of its original length
+        // (previously ~68%, cut a further 25% per user request: 0.68 * 0.75 = 0.51),
         // cutting at the nearest sentence boundary so it still reads cleanly.
         function truncateParagraph(text, ratio) {
-            ratio = ratio || 0.68;
+            ratio = ratio || 0.51;
             if (!text) return text;
             const words = text.split(' ');
             const targetLen = Math.max(18, Math.round(words.length * ratio));
@@ -460,8 +448,11 @@
 
         function cleanupPeer() {
             try { if (state.conn) state.conn.close(); } catch (e) {}
+            try { state.conns.forEach(c => { try { c.close(); } catch (e2) {} }); } catch (e) {}
             try { if (state.peer) state.peer.destroy(); } catch (e) {}
             state.conn = null; state.peer = null; state.connected = false;
+            state.conns = new Map(); state.players = new Map(); state.clockOffsets = new Map();
+            syncStateByPeer = new Map();
         }
 
         function teardownAndGoLobby() {
@@ -490,20 +481,104 @@
             cleanupPeer();
             const code = String(Math.floor(1000 + Math.random() * 9000));
             state.roomCode = code;
+            state.myId = ROOM_PREFIX + code;
+            state.hostId = state.myId;
+            applyRoster([{ id: state.myId }]);
             els.roomCodeDisplay.textContent = code;
+            els.waitingContinueBtn.classList.add('hidden');
             showScreen('waiting-screen');
 
             state.peer = new Peer(ROOM_PREFIX + code);
-            state.peer.on('connection', conn => {
-                if (state.conn && state.conn.open) { conn.close(); return; }
-                wireConnection(conn);
-            });
+            // No cap on how many guests can connect -- anyone with the code can join.
+            state.peer.on('connection', conn => wireGuestConnection(conn));
             state.peer.on('error', err => {
                 if (err.type === 'unavailable-id' && attempt < 5) { createRoom(attempt + 1); return; }
                 showToast('Could not open a room. Check your connection.');
                 showScreen('lobby-screen');
             });
         }
+
+        // Host-side: called once per guest connection. Since PeerJS connections
+        // are point-to-point, guests never talk directly to each other -- the
+        // host relays chat/progress/finish messages between everyone (star
+        // topology), so any number of guests can join and stay in sync.
+        function wireGuestConnection(conn) {
+            const id = conn.peer;
+            conn.on('open', () => {
+                state.conns.set(id, conn);
+                startClockSyncFor(id);
+                rebuildRosterAndBroadcast();
+                const p = state.players.get(id);
+                showToast('\ud83c\udf89 ' + (p ? 'Player ' + p.letter : 'A racer') + ' joined!');
+            });
+            conn.on('data', data => handlePeerData(data, id));
+            conn.on('close', () => handleGuestDisconnect(id));
+            conn.on('error', () => {});
+        }
+
+        function handleGuestDisconnect(id) {
+            const p = state.players.get(id);
+            state.conns.delete(id);
+            state.clockOffsets.delete(id);
+            const label = p ? (p.isHost ? 'Host' : 'Player ' + p.letter) : 'A racer';
+            showToast(label + ' disconnected.');
+            const active = document.querySelector('.screen.active');
+            const activeId = active ? active.id : '';
+            if (activeId === 'setup-screen' || activeId === 'waiting-screen') {
+                // Pre-race: drop them from the roster entirely.
+                rebuildRosterAndBroadcast();
+            } else if (p) {
+                // Mid-race or on the results screen: freeze their bar/card in
+                // place rather than yanking it out from under everyone else.
+                p.connected = false;
+                buildHud();
+                checkRaceComplete();
+            }
+        }
+
+        // Builds the ordered roster (host first, then guests in join order),
+        // applies it locally, and pushes it out to every connected guest.
+        function rosterList() {
+            const list = [{ id: state.myId }];
+            state.conns.forEach((c, id) => { if (c.open) list.push({ id }); });
+            return list;
+        }
+        function rebuildRosterAndBroadcast() {
+            const list = rosterList();
+            applyRoster(list);
+            broadcastFromHost({ type: 'roster', players: list });
+            els.waitingContinueBtn.classList.toggle('hidden', state.conns.size === 0);
+        }
+        function applyRoster(list) {
+            const prev = state.players;
+            const next = new Map();
+            list.forEach((entry, idx) => {
+                const existing = prev.get(entry.id);
+                next.set(entry.id, {
+                    id: entry.id, pos: idx, isHost: idx === 0,
+                    letter: idx === 0 ? 'H' : String(idx),
+                    color: colorForPos(idx),
+                    index: existing ? existing.index : 0,
+                    wpm: existing ? existing.wpm : 0,
+                    result: existing ? existing.result : null,
+                    connected: true,
+                    barFillEl: null, wpmEl: null, markerEl: null
+                });
+            });
+            state.players = next;
+            state.connected = state.isHost ? state.conns.size > 0 : state.connected;
+            renderWaitingPlayerList();
+            buildHud();
+        }
+        function renderWaitingPlayerList() {
+            if (!els.waitingPlayersList) return;
+            const others = [...state.players.values()].filter(p => p.id !== state.myId);
+            els.waitingPlayersList.innerHTML = others.map(p => `
+                <span style="display:inline-flex;align-items:center;gap:6px;font-size:0.72rem;font-weight:700;letter-spacing:0.5px;color:${p.color.mid};background:${p.color.mid}1a;border:1px solid ${p.color.mid}55;padding:5px 10px;border-radius:99px;">
+                    <span style="width:6px;height:6px;border-radius:50%;background:${p.color.mid};"></span>${p.isHost ? 'HOST' : 'Player ' + p.letter}
+                </span>`).join('');
+        }
+        els.waitingContinueBtn.addEventListener('click', () => enterSetup());
 
         els.joinCodeInput.addEventListener('input', e => {
             const v = e.target.value.replace(/\D/g, '').slice(0, 4);
@@ -524,6 +599,7 @@
             state.joining = true;
             state.isHost = false;
             state.roomCode = code;
+            state.hostId = ROOM_PREFIX + code;
             els.connectingCode.textContent = code;
             showScreen('connecting-screen');
             cleanupPeer();
@@ -540,7 +616,8 @@
                 els.joinError.classList.add('show');
             }, 12000);
 
-            state.peer.on('open', () => {
+            state.peer.on('open', id => {
+                state.myId = id;
                 const conn = state.peer.connect(ROOM_PREFIX + code, { reliable: true });
                 wireConnection(conn);
                 conn.on('open', () => {
@@ -562,21 +639,17 @@
             });
         }
 
+        // Guest side: a guest only ever holds a single connection, to the host.
+        // The host relays everyone else's messages through that one pipe.
         function wireConnection(conn) {
             state.conn = conn;
             conn.on('open', () => {
                 state.connected = true;
-                if (state.isHost) {
-                    showToast('\ud83c\udf89 Your friend joined the race!');
-                    startClockSync();
-                    setTimeout(enterSetup, 700);
-                } else {
-                    showToast('Connected to host!');
-                    enterSetup();
-                }
+                showToast('Connected to host!');
+                enterSetup();
             });
-            conn.on('data', handlePeerData);
-            conn.on('close', handlePeerDisconnect);
+            conn.on('data', data => handlePeerData(data, state.hostId));
+            conn.on('close', handleHostDisconnect);
             conn.on('error', () => {});
         }
 
@@ -588,45 +661,61 @@
            far the guest's clock is offset from its own (classic NTP-style
            two-timestamp estimate) — then bakes that offset into every
            synced timestamp it sends. */
-        let syncSamples = [];
-        let syncPingsSent = 0;
-        function startClockSync() {
-            syncSamples = [];
-            syncPingsSent = 0;
-            sendNextSyncPing();
+        let syncStateByPeer = new Map(); // id -> { samples: [], pingsSent: 0 }
+        function startClockSyncFor(id) {
+            syncStateByPeer.set(id, { samples: [], pingsSent: 0 });
+            sendNextSyncPing(id);
         }
-        function sendNextSyncPing() {
-            if (syncPingsSent >= 6) return;
-            syncPingsSent++;
-            if (state.conn && state.conn.open) {
-                state.conn.send({ type: 'sync-ping', t0: Date.now() });
-            }
-            setTimeout(sendNextSyncPing, 180);
+        function sendNextSyncPing(id) {
+            const s = syncStateByPeer.get(id);
+            if (!s || s.pingsSent >= 6) return;
+            s.pingsSent++;
+            sendTo(id, { type: 'sync-ping', t0: Date.now() });
+            setTimeout(() => sendNextSyncPing(id), 180);
         }
-        function recordSyncSample(t0, t1) {
+        function recordSyncSample(id, t0, t1) {
+            const s = syncStateByPeer.get(id);
+            if (!s) return;
             const t2 = Date.now();
             const rtt = t2 - t0;
             const offset = t1 - t0 - rtt / 2;
-            syncSamples.push({ rtt, offset });
+            s.samples.push({ rtt, offset });
             // Keep the offset estimate fresh using the lowest-latency samples,
             // which give the most accurate clock-offset reading.
-            const best = [...syncSamples].sort((a, b) => a.rtt - b.rtt).slice(0, Math.max(1, Math.ceil(syncSamples.length / 2)));
-            state.clockOffset = best.reduce((s, x) => s + x.offset, 0) / best.length;
+            const best = [...s.samples].sort((a, b) => a.rtt - b.rtt).slice(0, Math.max(1, Math.ceil(s.samples.length / 2)));
+            state.clockOffsets.set(id, best.reduce((sum, x) => sum + x.offset, 0) / best.length);
         }
 
-        function handlePeerDisconnect() {
+        // Guest side only: the host is the sole connection, so losing it ends
+        // the room entirely for this client.
+        function handleHostDisconnect() {
             if (!state.connected) return;
             state.connected = false;
             els.connLabel.textContent = 'DISCONNECTED';
             els.connPill.classList.add('offline');
-            showToast('Your friend disconnected.');
+            showToast('Host disconnected.');
             const active = document.querySelector('.screen.active');
             const activeId = active ? active.id : '';
-            if (activeId === 'race-screen' && state.finished && !state.oppResult) {
+            if (activeId === 'race-screen' && state.finished) {
                 showResults();
-            } else if (activeId === 'setup-screen' && !state.isHost) {
+            } else if (activeId === 'setup-screen') {
                 setTimeout(() => teardownAndGoLobby(), 1800);
             }
+        }
+
+        // Unified send helper: works whether we're the host (many connections,
+        // pick the right one by id) or a guest (always sends to the host).
+        function sendTo(id, msg) {
+            if (state.isHost) {
+                const c = state.conns.get(id);
+                if (c && c.open) c.send(msg);
+            } else if (state.conn && state.conn.open) {
+                state.conn.send(msg);
+            }
+        }
+        function sendToHost(msg) { if (state.conn && state.conn.open) state.conn.send(msg); }
+        function broadcastFromHost(msg, exceptId) {
+            state.conns.forEach((c, id) => { if (id !== exceptId && c.open) c.send(msg); });
         }
 
         els.copyCodeBtn.addEventListener('click', async () => {
@@ -656,7 +745,7 @@
                 els.chatInputWrap.classList.remove('hidden');
                 els.readonlyBanner.classList.add('hidden');
             } else {
-                els.roleBanner.innerHTML = 'Racing against the <b class="text-[#06B6D4]">HOST</b> &mdash; waiting for their topic pick';
+                els.roleBanner.innerHTML = 'Waiting on the <b class="text-[#06B6D4]">HOST</b> to pick a topic &mdash; more racers can still join';
                 els.diffSelector.classList.add('hidden');
                 els.chatInputWrap.classList.add('hidden');
                 els.readonlyBanner.classList.remove('hidden');
@@ -702,7 +791,7 @@
             const text = els.chatInput.value.trim();
             if (!text || !state.isHost) return;
             addMessage(text, 'user', false);
-            if (state.conn && state.conn.open) state.conn.send({ type: 'chat-user', text });
+            broadcastFromHost({ type: 'chat-user', text });
             els.chatInput.value = '';
             els.chatSend.disabled = true;
             const typingId = showTypingIndicator();
@@ -720,7 +809,7 @@
                 const data = await response.json();
                 const aiText = truncateParagraph(sanitizeText(data.text || "I couldn't generate a response. Try again!"));
                 addMessage(aiText, 'ai', true);
-                if (state.conn && state.conn.open) state.conn.send({ type: 'chat-ai', text: aiText });
+                broadcastFromHost({ type: 'chat-ai', text: aiText });
             } catch (err) {
                 removeTypingIndicator(typingId);
                 addMessage("Sorry, I couldn't connect to the AI. Please try again later.", 'ai', false);
@@ -751,21 +840,29 @@
             const cleanText = sanitizeText(text);
             state.rawText = cleanText;
             const startAtHost = Date.now() + 4000;
-            const startAtGuest = startAtHost + (state.clockOffset || 0);
-            if (state.conn && state.conn.open) {
-                state.conn.send({ type: 'race-start', text: cleanText, difficulty: state.difficulty, startAt: startAtGuest });
-            }
+            state.conns.forEach((c, id) => {
+                if (!c.open) return;
+                const offset = state.clockOffsets.get(id) || 0;
+                c.send({ type: 'race-start', text: cleanText, difficulty: state.difficulty, startAt: startAtHost + offset });
+            });
             beginRaceSequence(startAtHost);
         }
 
-        function handlePeerData(data) {
+        // fromId identifies which connection produced this message: for a
+        // guest it's always the host; for the host it's whichever guest sent
+        // it, so progress/finish/etc. can be attributed to the right player
+        // and relayed on to everyone else.
+        function handlePeerData(data, fromId) {
             if (!data || !data.type) return;
             switch (data.type) {
                 case 'sync-ping':
-                    if (state.conn && state.conn.open) state.conn.send({ type: 'sync-pong', t0: data.t0, t1: Date.now() });
+                    sendTo(fromId, { type: 'sync-pong', t0: data.t0, t1: Date.now() });
                     break;
                 case 'sync-pong':
-                    recordSyncSample(data.t0, data.t1);
+                    recordSyncSample(fromId, data.t0, data.t1);
+                    break;
+                case 'roster':
+                    applyRoster(data.players);
                     break;
                 case 'chat-user':
                     addMessage(data.text, 'user', false);
@@ -779,14 +876,12 @@
                     beginRaceSequence(data.startAt);
                     break;
                 case 'progress':
-                    state.oppIndex = data.index;
-                    state.oppWpm = data.wpm;
-                    updateOpponentUI();
-                    if (data.index > 0) spawnThunderBolt(data.index - 1, 'friend');
+                    updatePlayerProgress(data.from, data.index, data.wpm);
+                    if (state.isHost) broadcastFromHost(data, fromId);
                     break;
                 case 'finish':
-                    state.oppResult = { wpm: data.wpm, accuracy: data.accuracy, timeMs: data.timeMs, forfeited: !!data.forfeited };
-                    checkRaceComplete();
+                    recordPlayerFinish(data.from, { wpm: data.wpm, accuracy: data.accuracy, timeMs: data.timeMs, forfeited: !!data.forfeited });
+                    if (state.isHost) broadcastFromHost(data, fromId);
                     break;
                 case 'reset':
                     goToSetup();
@@ -797,17 +892,15 @@
         function resetRaceState() {
             state.typedArray = []; state.currentIndex = 0; state.startTime = null; state.timerActive = false;
             state.totalKeystrokes = 0; state.correctKeystrokes = 0; state.isTypingStarted = false; state.isBlocked = false;
-            state.finished = false; state.myResult = null; state.oppResult = null; state.oppIndex = -1; state.oppWpm = 0;
+            state.finished = false; state.myResult = null;
             state.raceStarting = false;
+            state.players.forEach(p => { p.index = 0; p.wpm = 0; p.result = null; p.markerEl = null; });
             els.mobileInput.value = '';
             els.mobileInput.disabled = true;
             els.wpm.textContent = '0';
             els.accuracy.textContent = '100';
             els.progress.textContent = '0';
-            els.myBar.style.width = '0%';
-            els.oppBar.style.width = '0%';
-            els.myWpmBadge.textContent = '0 wpm';
-            els.oppWpmBadge.textContent = '0 wpm';
+            buildHud();
             els.waitingFinishBanner.classList.add('hidden');
             els.focusOverlay.classList.add('hidden');
         }
@@ -915,23 +1008,39 @@
             return fs * 1.6;
         }
 
-        // Pins the active line at a fixed row so the view slides continuously
-        // as you type, instead of waiting for a bottom-edge threshold.
-        function autoScroll() {
-            if (state.charArray.length === 0) return;
+        // Keeps the active line centered in the visible box so the view slides
+        // continuously as you type, instead of waiting for a bottom-edge
+        // threshold (which was letting typed-past-the-box lines hide off-screen).
+        function computeScrollTarget() {
+            if (state.charArray.length === 0) return null;
             const idx = Math.min(state.currentIndex, state.charArray.length - 1);
             const activeChar = document.getElementById(`char-${idx}`);
-            if (!activeChar) return;
+            if (!activeChar) return null;
             const lineHeight = getLineHeight();
-            const pinnedRow = 1; // keep the active line as the 2nd visible row
-            const target = activeChar.offsetTop - (lineHeight * pinnedRow);
-            els.container.scrollTop = Math.max(0, target);
+            const visibleRows = Math.max(1, Math.round(els.container.clientHeight / lineHeight));
+            const centerRow = Math.floor((visibleRows - 1) / 2); // e.g. row 2 of 5 visible rows
+            const target = activeChar.offsetTop - (lineHeight * centerRow);
+            const maxScroll = Math.max(0, els.container.scrollHeight - els.container.clientHeight);
+            return Math.min(maxScroll, Math.max(0, target));
+        }
+        function autoScroll() {
+            const target = computeScrollTarget();
+            if (target === null) return;
+            els.container.scrollTop = target;
+            // Re-assert next frame: on mobile, focusing/typing into the shadow
+            // textarea can trigger the browser's own "scroll input into view"
+            // a tick later, which would otherwise silently override this and
+            // snap the box back to an unrelated position.
+            requestAnimationFrame(() => {
+                const t = computeScrollTarget();
+                if (t !== null) els.container.scrollTop = t;
+            });
         }
 
         function updateProgress() {
             const pct = state.charArray.length > 0 ? Math.round((state.currentIndex / state.charArray.length) * 100) : 0;
             els.progress.textContent = pct;
-            els.myBar.style.width = pct + '%';
+            if (els.myBar) els.myBar.style.width = pct + '%';
         }
 
         function computeLiveWpm() {
@@ -947,9 +1056,8 @@
             const now = performance.now();
             if (now - lastProgressSentAt < 60) return;
             lastProgressSentAt = now;
-            if (state.conn && state.conn.open) {
-                state.conn.send({ type: 'progress', index: state.currentIndex, wpm: computeLiveWpm() });
-            }
+            const msg = { type: 'progress', from: state.myId, index: state.currentIndex, wpm: computeLiveWpm() };
+            if (state.isHost) broadcastFromHost(msg); else sendToHost(msg);
         }
 
         function calculateMetricsLoop() {
@@ -965,19 +1073,71 @@
             if (state.timerActive) requestAnimationFrame(calculateMetricsLoop);
         }
 
-        function updateOppBar(pct, wpmVal) {
-            els.oppBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
-            els.oppWpmBadge.textContent = Math.round(wpmVal) + ' wpm';
+        // Builds one HUD row per connected player: your own row first (always
+        // the fixed cyan accent), then a divider, then every other player in
+        // join order, each in their own assigned color. Safe to call any time
+        // the roster changes -- existing progress/wpm values are repainted so
+        // rebuilding mid-race (e.g. a late joiner) doesn't lose anyone's spot.
+        function buildHud() {
+            if (!els.hudRows) return;
+            els.hudRows.innerHTML = '';
+            const me = state.players.get(state.myId);
+
+            const meRow = document.createElement('div');
+            meRow.className = 'hud-row';
+            meRow.innerHTML = `
+                <div class="hud-avatar me">Y</div>
+                <div class="hud-track"><div class="hud-fill me" id="my-bar"></div></div>
+                <span class="hud-wpm" id="my-wpm-badge">0 wpm</span>`;
+            els.hudRows.appendChild(meRow);
+            els.myBar = meRow.querySelector('#my-bar');
+            els.myWpmBadge = meRow.querySelector('#my-wpm-badge');
+            updateProgress();
+            if (me) els.myWpmBadge.textContent = Math.round(me.wpm) + ' wpm';
+
+            const others = [...state.players.values()].filter(p => p.id !== state.myId);
+            if (others.length) {
+                const divider = document.createElement('div');
+                divider.className = 'hud-divider';
+                divider.innerHTML = '<span>VS</span>';
+                els.hudRows.appendChild(divider);
+            }
+            others.forEach(p => {
+                const row = document.createElement('div');
+                row.className = 'hud-row';
+                row.style.opacity = p.connected === false ? '0.45' : '1';
+                row.innerHTML = `
+                    <div class="hud-avatar" style="background:${p.color.mid}26;border:1px solid ${p.color.mid}66;color:${p.color.mid};">${p.letter}</div>
+                    <div class="hud-track"><div class="hud-fill" style="background:linear-gradient(90deg, ${p.color.glow}, ${p.color.mid});box-shadow:0 0 10px ${p.color.glow}88;"></div></div>
+                    <span class="hud-wpm">0 wpm</span>`;
+                els.hudRows.appendChild(row);
+                p.barFillEl = row.querySelector('.hud-fill');
+                p.wpmEl = row.querySelector('.hud-wpm');
+                paintPlayerBar(p);
+            });
         }
 
-        let oppMarkerEl = null;
-        function updateOpponentUI() {
-            const pct = state.charArray.length > 0 ? (state.oppIndex / state.charArray.length) * 100 : 0;
-            updateOppBar(pct, state.oppWpm);
-            if (oppMarkerEl) oppMarkerEl.classList.remove('opp-marker');
-            const span = document.getElementById(`char-${state.oppIndex}`);
-            if (span) { span.classList.add('opp-marker'); oppMarkerEl = span; }
-            spawnHudBolt(els.oppBar, 'friend');
+        function paintPlayerBar(p) {
+            if (!p.barFillEl) return;
+            const pct = state.charArray.length > 0 ? (p.index / state.charArray.length) * 100 : 0;
+            p.barFillEl.style.width = Math.max(0, Math.min(100, pct)) + '%';
+            if (p.wpmEl) p.wpmEl.textContent = Math.round(p.wpm) + ' wpm';
+        }
+
+        function updatePlayerProgress(fromId, index, wpmVal) {
+            const p = state.players.get(fromId);
+            if (!p) return;
+            p.index = index; p.wpm = wpmVal;
+            paintPlayerBar(p);
+            spawnHudBolt(p.barFillEl, p.color.key);
+            if (p.markerEl) { p.markerEl.classList.remove('opp-marker'); p.markerEl.style.boxShadow = ''; }
+            const span = document.getElementById(`char-${index}`);
+            if (span) {
+                span.classList.add('opp-marker');
+                span.style.boxShadow = `inset 0 -3px 0 0 ${p.color.mid}, 0 2px 14px 0 ${p.color.glow}66`;
+                p.markerEl = span;
+            }
+            if (index > 0) spawnThunderBolt(index - 1, p.color.key);
         }
 
         els.mobileInput.addEventListener('input', handleTypingInput);
@@ -1084,6 +1244,14 @@
         }
 
         /* ============ FINISH / RESULTS ============ */
+        function recordPlayerFinish(id, result) {
+            const p = state.players.get(id);
+            if (!p) return;
+            p.result = result;
+            if (id === state.myId) state.myResult = result;
+            checkRaceComplete();
+        }
+
         function finishRace() {
             state.timerActive = false;
             const timeMs = performance.now() - state.startTime;
@@ -1095,13 +1263,12 @@
             state.finished = true;
             els.mobileInput.blur();
             els.mobileInput.disabled = true;
-            state.myResult = { wpm: Math.round(wpmVal), accuracy: Math.round(accVal), timeMs, forfeited: false };
-            els.wpm.textContent = state.myResult.wpm;
-            els.accuracy.textContent = state.myResult.accuracy;
-            if (state.conn && state.conn.open) {
-                state.conn.send({ type: 'finish', wpm: state.myResult.wpm, accuracy: state.myResult.accuracy, timeMs, forfeited: false });
-            }
-            checkRaceComplete();
+            const result = { wpm: Math.round(wpmVal), accuracy: Math.round(accVal), timeMs, forfeited: false };
+            els.wpm.textContent = result.wpm;
+            els.accuracy.textContent = result.accuracy;
+            recordPlayerFinish(state.myId, result);
+            const msg = { type: 'finish', from: state.myId, wpm: result.wpm, accuracy: result.accuracy, timeMs, forfeited: false };
+            if (state.isHost) broadcastFromHost(msg); else sendToHost(msg);
         }
 
         els.forfeitBtn.addEventListener('click', () => {
@@ -1111,61 +1278,86 @@
             els.mobileInput.blur();
             els.mobileInput.disabled = true;
             const timeMs = state.startTime ? (performance.now() - state.startTime) : 999999;
-            state.myResult = { wpm: 0, accuracy: 0, timeMs, forfeited: true };
-            if (state.conn && state.conn.open) {
-                state.conn.send({ type: 'finish', wpm: 0, accuracy: 0, timeMs, forfeited: true });
-            }
-            checkRaceComplete();
+            const result = { wpm: 0, accuracy: 0, timeMs, forfeited: true };
+            recordPlayerFinish(state.myId, result);
+            const msg = { type: 'finish', from: state.myId, wpm: 0, accuracy: 0, timeMs, forfeited: true };
+            if (state.isHost) broadcastFromHost(msg); else sendToHost(msg);
         });
 
         function checkRaceComplete() {
-            if (state.myResult && state.oppResult) {
+            if (!state.myResult) return;
+            const others = [...state.players.values()].filter(p => p.id !== state.myId);
+            const allDone = others.every(p => p.result || p.connected === false);
+            if (allDone) {
                 showResults();
-            } else if (state.myResult && !state.oppResult) {
+            } else {
                 els.waitingFinishBanner.classList.remove('hidden');
             }
         }
 
-        function determineWinner() {
-            const mine = state.myResult, opp = state.oppResult;
-            if (!opp) return 'me';
-            if (mine.forfeited && !opp.forfeited) return 'friend';
-            if (opp.forfeited && !mine.forfeited) return 'me';
-            if (mine.forfeited && opp.forfeited) return 'tie';
-            if (mine.timeMs < opp.timeMs) return 'me';
-            if (opp.timeMs < mine.timeMs) return 'friend';
-            if (mine.wpm > opp.wpm) return 'me';
-            if (opp.wpm > mine.wpm) return 'friend';
-            return 'tie';
+        // Ranks every player who has a result: non-forfeited finishers first
+        // (fastest time, then highest wpm as a tiebreak), then forfeits, then
+        // anyone who hasn't finished yet.
+        function rankPlayers() {
+            return [...state.players.values()].sort((a, b) => {
+                if (!a.result && !b.result) return a.pos - b.pos;
+                if (!a.result) return 1;
+                if (!b.result) return -1;
+                if (a.result.forfeited !== b.result.forfeited) return a.result.forfeited ? 1 : -1;
+                if (a.result.forfeited && b.result.forfeited) return 0;
+                if (a.result.timeMs !== b.result.timeMs) return a.result.timeMs - b.result.timeMs;
+                return b.result.wpm - a.result.wpm;
+            });
         }
 
         function showResults() {
             showScreen('results-screen');
             els.waitingFinishBanner.classList.add('hidden');
-            const winner = determineWinner();
+            const ranked = rankPlayers();
+            const winner = ranked.find(p => p.result && !p.result.forfeited) || null;
+            const iWon = !!winner && winner.id === state.myId;
+            const finisherCount = ranked.filter(p => p.result).length;
+
             els.resultBanner.classList.remove('win', 'lose');
-            if (winner === 'me') { els.resultBanner.textContent = 'YOU WIN!'; els.resultBanner.classList.add('win'); els.resultIcon.textContent = '\ud83c\udfc6'; }
-            else if (winner === 'friend') { els.resultBanner.textContent = 'FRIEND WINS'; els.resultBanner.classList.add('lose'); els.resultIcon.textContent = '\u26a1'; }
-            else { els.resultBanner.textContent = "IT'S A TIE!"; els.resultIcon.textContent = '\ud83e\udd1d'; }
-
-            els.myResultCard.classList.toggle('winner', winner === 'me');
-            els.myResultCard.classList.toggle('me', winner === 'me');
-            els.oppResultCard.classList.toggle('winner', winner === 'friend');
-            els.oppResultCard.classList.toggle('friend', winner === 'friend');
-
-            els.resMyWpm.textContent = state.myResult.wpm;
-            els.resMyAcc.textContent = state.myResult.accuracy + '%';
-            els.resMyTime.textContent = state.myResult.forfeited ? 'gave up' : (state.myResult.timeMs / 1000).toFixed(1) + 's';
-
-            if (state.oppResult) {
-                els.resOppWpm.textContent = state.oppResult.wpm;
-                els.resOppAcc.textContent = state.oppResult.accuracy + '%';
-                els.resOppTime.textContent = state.oppResult.forfeited ? 'gave up' : (state.oppResult.timeMs / 1000).toFixed(1) + 's';
+            if (!winner) {
+                els.resultBanner.textContent = 'RACE OVER';
+                els.resultIcon.textContent = '\ud83c\udfc1';
+            } else if (iWon) {
+                els.resultBanner.textContent = finisherCount > 2 ? 'YOU WIN THE RACE!' : 'YOU WIN!';
+                els.resultBanner.classList.add('win');
+                els.resultIcon.textContent = '\ud83c\udfc6';
             } else {
-                els.resOppWpm.textContent = '\u2014';
-                els.resOppAcc.textContent = '\u2014';
-                els.resOppTime.textContent = '\u2014';
+                els.resultBanner.textContent = winner.isHost ? 'HOST WINS' : ('PLAYER ' + winner.letter + ' WINS');
+                els.resultBanner.classList.add('lose');
+                els.resultIcon.textContent = '\u26a1';
             }
+
+            els.resultCards.innerHTML = '';
+            ranked.forEach(p => {
+                if (!p.result && p.connected === false) return; // never finished and already left
+                const isMe = p.id === state.myId;
+                const isWinner = !!winner && p.id === winner.id;
+                const r = p.result;
+                const label = isMe ? 'YOU' : (p.isHost ? 'HOST' : 'PLAYER ' + p.letter);
+                const nameColor = isMe ? 'var(--accent)' : p.color.mid;
+                const avatarStyle = isMe ? '' : `style="background:${p.color.mid}26;border:1px solid ${p.color.mid}66;color:${p.color.mid};"`;
+                const card = document.createElement('div');
+                card.className = 'result-card' + (isWinner ? ' winner' : '');
+                if (isWinner) {
+                    card.style.borderColor = isMe ? 'rgba(6,182,212,0.4)' : (p.color.mid + '66');
+                    card.style.boxShadow = '0 0 30px ' + (isMe ? 'rgba(6,182,212,0.12)' : (p.color.glow + '33'));
+                }
+                card.innerHTML = `
+                    <div class="result-name-row">
+                        <div class="hud-avatar ${isMe ? 'me' : ''}" ${avatarStyle}>${isMe ? 'Y' : p.letter}</div>
+                        <div class="result-name" style="color:${nameColor}">${label}</div>
+                        <svg class="result-crown" style="${isWinner ? 'display:block' : ''}" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16L3 6l5.5 4L12 4l3.5 6L21 6l-2 10H5zm0 2h14v2H5v-2z"></path></svg>
+                    </div>
+                    <div class="result-metric"><span>WPM</span><b>${r ? r.wpm : '\u2014'}</b></div>
+                    <div class="result-metric"><span>Accuracy</span><b>${r ? r.accuracy + '%' : '\u2014'}</b></div>
+                    <div class="result-metric"><span>Time</span><b>${r ? (r.forfeited ? 'gave up' : (r.timeMs / 1000).toFixed(1) + 's') : '\u2014'}</b></div>`;
+                els.resultCards.appendChild(card);
+            });
 
             els.rematchBtn.classList.toggle('hidden', !state.isHost);
             els.guestRematchNote.classList.toggle('hidden', state.isHost);
@@ -1176,8 +1368,8 @@
         }
         els.rematchBtn.addEventListener('click', () => {
             if (!state.isHost) return;
-            if (state.conn && state.conn.open) state.conn.send({ type: 'reset' });
-            startClockSync();
+            broadcastFromHost({ type: 'reset' });
+            state.conns.forEach((c, id) => startClockSyncFor(id));
             goToSetup();
         });
 
@@ -1285,25 +1477,28 @@
             } catch (e) {}
         }
 
+        // 'correct'/'wrong' are your own keystrokes (always the fixed cyan
+        // accent). Every other player strikes in their own assigned color
+        // (p0..p7 from PLAYER_COLORS, keyed by join order) so with several
+        // racers you can tell at a glance who's who.
+        const THUNDER_COLORS = {
+            correct: { tip: '#e0f7ff', mid: '#4dcfff', glow: '#06B6D4' },
+            wrong: { tip: '#c8eeff', mid: '#06B6D4', glow: '#0891b2' }
+        };
+        PLAYER_COLORS.forEach(c => { THUNDER_COLORS[c.key] = c; });
+
         class LightningBolt {
-            constructor(x, y, type) {
+            constructor(x, y, colorKey) {
                 this.startX = x;
                 this.y = y + (Math.random() - 0.5) * 10;
                 this.life = 1;
-                this.type = type;
-                this.dir = (type === 'wrong') ? -1 : 1;
+                this.colorKey = colorKey;
+                this.dir = (colorKey === 'wrong') ? -1 : 1;
                 this.totalLen = charW;
                 this.decay = 0.055 + Math.random() * 0.03;
-                if (type === 'correct') {
-                    this.colTip = '#e0f7ff'; this.colMid = '#4dcfff'; this.colGlow = '#06B6D4';
-                    this.w = 2.6 + Math.random() * 1.2;
-                } else if (type === 'friend') {
-                    this.colTip = '#fff8db'; this.colMid = '#FFD60A'; this.colGlow = '#F5B700';
-                    this.w = 2.6 + Math.random() * 1.2;
-                } else {
-                    this.colTip = '#c8eeff'; this.colMid = '#06B6D4'; this.colGlow = '#0891b2';
-                    this.w = 3.0 + Math.random() * 1.5;
-                }
+                const c = THUNDER_COLORS[colorKey] || THUNDER_COLORS.correct;
+                this.colTip = c.tip; this.colMid = c.mid; this.colGlow = c.glow;
+                this.w = (colorKey === 'wrong') ? (3.0 + Math.random() * 1.5) : (2.6 + Math.random() * 1.2);
                 this.buildPath();
             }
             buildPath() {
@@ -1362,40 +1557,42 @@
             }
         }
 
-        function spawnThunderBolt(charIndex, type) {
+        function spawnThunderBolt(charIndex, colorKey) {
             const span = document.getElementById(`char-${charIndex}`);
+            const isSelf = (colorKey === 'correct' || colorKey === 'wrong');
             if (span) {
                 const rect = span.getBoundingClientRect();
                 let visible = true;
-                if (type === 'friend') {
+                if (!isSelf) {
                     const contRect = els.container.getBoundingClientRect();
                     visible = !(rect.top < contRect.top - 4 || rect.bottom > contRect.bottom + 4);
                 }
                 if (visible) {
                     const x = rect.left + rect.width / 2;
                     const y = rect.top + rect.height / 2;
-                    const count = (type === 'wrong') ? 3 : 2;
+                    const count = (colorKey === 'wrong') ? 3 : 2;
                     for (let i = 0; i < count; i++) {
-                        particles.push(new LightningBolt(x, y + (Math.random() - 0.5) * 10, type));
+                        particles.push(new LightningBolt(x, y + (Math.random() - 0.5) * 10, colorKey));
                     }
                 }
             }
-            if (type === 'correct') playThunderCrack();
+            if (colorKey === 'correct') playThunderCrack();
         }
 
-        // The opponent's exact character is usually scrolled out of view (each
+        // Other players' exact characters are usually scrolled out of view (each
         // player's screen auto-scrolls to their own cursor independently), so
         // the shared-text bolt above is a bonus, not the primary feedback.
-        // This fires at the leading edge of the HUD progress bar instead,
-        // which is always on screen — guaranteeing visible forward-moving
-        // thunder for both players.
-        function spawnHudBolt(fillEl, type) {
+        // This fires at the leading edge of each player's own HUD progress bar
+        // instead, which is always on screen — guaranteeing visible
+        // forward-moving thunder, in that player's own color, for everyone.
+        function spawnHudBolt(fillEl, colorKey) {
+            if (!fillEl) return;
             const rect = fillEl.getBoundingClientRect();
             if (rect.width < 2) return;
             const x = rect.right;
             const y = rect.top + rect.height / 2;
             for (let i = 0; i < 2; i++) {
-                particles.push(new LightningBolt(x, y + (Math.random() - 0.5) * 6, type));
+                particles.push(new LightningBolt(x, y + (Math.random() - 0.5) * 6, colorKey));
             }
         }
 
