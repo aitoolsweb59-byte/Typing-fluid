@@ -126,6 +126,13 @@
         .stat-unit { font-size: 1.1rem; color: var(--text-dim); }
         .forfeit-link { font-size: 0.7rem; color: var(--text-dim); text-decoration: underline; cursor: pointer; background: none; border: none; padding: 0 0 4px 0; }
         .forfeit-link:hover { color: var(--error-color); }
+        .race-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+        .host-end-link { font-family: 'Orbitron', sans-serif; font-size: 0.62rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.3); padding: 5px 10px; border-radius: 8px; cursor: pointer; transition: all 0.2s ease; }
+        .host-end-link:hover { background: rgba(6,182,212,0.18); border-color: rgba(6,182,212,0.5); }
+        .host-end-link:disabled { opacity: 0.4; cursor: default; }
+        .host-end-link.hidden { display: none; }
+        .hud-more-row { text-align: right; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.5px; color: var(--text-dim); padding: 8px 4px 2px; cursor: pointer; transition: color 0.2s ease; }
+        .hud-more-row:hover { color: var(--accent); }
         .waiting-banner { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; background: rgba(255,214,10,0.06); border: 1px solid rgba(255,214,10,0.2); border-radius: 12px; color: var(--friend); font-size: 0.8rem; font-weight: 600; }
         .waiting-banner.hidden { display: none; }
 
@@ -157,20 +164,21 @@
         .result-banner.lose { color: var(--text-dim); }
         .result-icon { font-size: 3rem; line-height: 1; animation: trophyPop 0.5s cubic-bezier(.34,1.56,.64,1); filter: drop-shadow(0 0 20px rgba(255,214,10,0.35)); }
         @keyframes trophyPop { from { transform: scale(0) rotate(-15deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
-        .result-cards { display: flex; gap: 16px; width: 100%; max-width: 520px; flex-wrap: wrap; justify-content: center; }
-        .result-card { flex: 1; min-width: 190px; background: var(--bg-surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px; animation: cardIn 0.4s ease-out both; }
-        .result-card:nth-of-type(2) { animation-delay: 0.08s; }
+        .result-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; }
+        .result-row { display: flex; align-items: center; gap: 12px; background: var(--bg-surface); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 13px 16px; animation: cardIn 0.4s ease-out both; }
+        .result-row:nth-of-type(2) { animation-delay: 0.05s; }
+        .result-row:nth-of-type(3) { animation-delay: 0.1s; }
+        .result-row:nth-of-type(4) { animation-delay: 0.15s; }
+        .result-row:nth-of-type(5) { animation-delay: 0.2s; }
         @keyframes cardIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-        .result-card.winner.me { border-color: rgba(6,182,212,0.4); box-shadow: 0 0 30px rgba(6,182,212,0.12); }
-        .result-card.winner.friend { border-color: rgba(255,214,10,0.4); box-shadow: 0 0 30px rgba(255,214,10,0.12); }
-        .result-name-row { display: flex; align-items: center; gap: 8px; }
-        .result-crown { width: 16px; height: 16px; color: #FBBF24; display: none; margin-left: auto; filter: drop-shadow(0 0 6px rgba(251,191,36,0.6)); }
-        .result-card.winner .result-crown { display: block; }
-        .result-name { font-family: 'Orbitron', sans-serif; font-size: 0.72rem; letter-spacing: 2px; text-transform: uppercase; }
-        .result-name.me { color: var(--accent); }
-        .result-name.friend { color: var(--friend); }
-        .result-metric { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-dim); }
-        .result-metric b { color: var(--text-main); font-size: 1rem; }
+        .result-rank { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1rem; color: var(--text-dim); width: 22px; text-align: center; flex-shrink: 0; }
+        .result-row.winner .result-rank { color: #FBBF24; }
+        .result-row-name { font-family: 'Orbitron', sans-serif; font-size: 0.7rem; letter-spacing: 1.5px; text-transform: uppercase; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .result-crown { width: 15px; height: 15px; color: #FBBF24; display: none; flex-shrink: 0; filter: drop-shadow(0 0 6px rgba(251,191,36,0.6)); }
+        .result-row-stats { display: flex; gap: 12px; flex-shrink: 0; }
+        .result-row-stat { display: flex; flex-direction: column; align-items: flex-end; min-width: 36px; }
+        .result-row-stat span { font-size: 0.54rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+        .result-row-stat b { font-size: 0.88rem; color: var(--text-main); font-weight: 800; }
         .result-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
     </style>
 </head>
@@ -278,7 +286,10 @@
                 <div class="stat-block"><span class="stat-label">WPM</span><span class="stat-value" id="wpm">0</span></div>
                 <div class="stat-block"><span class="stat-label">Accuracy</span><span class="stat-value"><span id="accuracy">100</span><span class="stat-unit">%</span></span></div>
                 <div class="stat-block"><span class="stat-label">Progress</span><span class="stat-value"><span id="progress">0</span><span class="stat-unit">%</span></span></div>
-                <button class="forfeit-link" id="forfeit-btn">give up</button>
+                <div class="race-actions">
+                    <button class="host-end-link hidden" id="host-end-btn">end race for all</button>
+                    <button class="forfeit-link" id="forfeit-btn">give up</button>
+                </div>
             </div>
             <div class="waiting-banner hidden" id="waiting-finish-banner">Nice! Waiting for the others to finish&hellip;</div>
             <div id="typing-container" tabindex="0">
@@ -298,7 +309,7 @@
     <div class="screen" id="results-screen">
         <div class="result-icon" id="result-icon">&#127942;</div>
         <div class="result-banner" id="result-banner">YOU WIN!</div>
-        <div class="result-cards" id="result-cards"></div>
+        <div class="result-list" id="result-cards"></div>
         <div class="result-actions">
             <button class="menu-btn" id="rematch-btn">RACE AGAIN</button>
             <div class="text-xs text-[#475569] hidden" id="guest-rematch-note">Ask your host for a rematch</div>
@@ -316,7 +327,7 @@
             typedArray: [], currentIndex: 0, startTime: null, timerActive: false,
             totalKeystrokes: 0, correctKeystrokes: 0, isTypingStarted: false, isBlocked: false,
             finished: false, myResult: null,
-            selectedProvider: 'auto'
+            selectedProvider: 'auto', hudExpanded: false
         };
 
         // Distinct thunder colors assigned to each player by join order (the
@@ -334,6 +345,22 @@
             { key: 'p7', tip: '#ccfbf1', mid: '#2DD4BF', glow: '#0D9488' }  // teal
         ];
         function colorForPos(pos) { return PLAYER_COLORS[pos % PLAYER_COLORS.length]; }
+
+        // Colors are assigned once per player id, in first-seen order, and then
+        // never reassigned -- even if someone else joins/leaves and the roster
+        // list shifts around them. Without this, a color previously picked by
+        // roster *position* would jump to a different player whenever the
+        // person ahead of them in the list disconnected. Every client (host
+        // and each guest) builds this map identically because they all derive
+        // it from the same ordered roster broadcasts.
+        const assignedColors = new Map();
+        let nextColorSlot = 0;
+        function getOrAssignColor(id) {
+            if (!assignedColors.has(id)) {
+                assignedColors.set(id, colorForPos(nextColorSlot++));
+            }
+            return assignedColors.get(id);
+        }
 
         const els = {
             toast: document.getElementById('toast'),
@@ -385,6 +412,7 @@
             accuracy: document.getElementById('accuracy'),
             progress: document.getElementById('progress'),
             forfeitBtn: document.getElementById('forfeit-btn'),
+            hostEndBtn: document.getElementById('host-end-btn'),
             waitingFinishBanner: document.getElementById('waiting-finish-banner'),
             container: document.getElementById('typing-container'),
             display: document.getElementById('text-display'),
@@ -453,6 +481,7 @@
             state.conn = null; state.peer = null; state.connected = false;
             state.conns = new Map(); state.players = new Map(); state.clockOffsets = new Map();
             syncStateByPeer = new Map();
+            assignedColors.clear(); nextColorSlot = 0;
         }
 
         function teardownAndGoLobby() {
@@ -557,12 +586,12 @@
                 next.set(entry.id, {
                     id: entry.id, pos: idx, isHost: idx === 0,
                     letter: idx === 0 ? 'H' : String(idx),
-                    color: colorForPos(idx),
+                    color: getOrAssignColor(entry.id),
                     index: existing ? existing.index : 0,
                     wpm: existing ? existing.wpm : 0,
                     result: existing ? existing.result : null,
                     connected: true,
-                    barFillEl: null, wpmEl: null, markerEl: null
+                    barFillEl: null, wpmEl: null, markerEl: null, rowEl: null
                 });
             });
             state.players = next;
@@ -880,8 +909,11 @@
                     if (state.isHost) broadcastFromHost(data, fromId);
                     break;
                 case 'finish':
-                    recordPlayerFinish(data.from, { wpm: data.wpm, accuracy: data.accuracy, timeMs: data.timeMs, forfeited: !!data.forfeited });
+                    recordPlayerFinish(data.from, { wpm: data.wpm, accuracy: data.accuracy, timeMs: data.timeMs, forfeited: !!data.forfeited, partial: !!data.partial, progress: data.progress || 0 });
                     if (state.isHost) broadcastFromHost(data, fromId);
+                    break;
+                case 'force-end':
+                    forceFinishSelf();
                     break;
                 case 'reset':
                     goToSetup();
@@ -893,7 +925,7 @@
             state.typedArray = []; state.currentIndex = 0; state.startTime = null; state.timerActive = false;
             state.totalKeystrokes = 0; state.correctKeystrokes = 0; state.isTypingStarted = false; state.isBlocked = false;
             state.finished = false; state.myResult = null;
-            state.raceStarting = false;
+            state.raceStarting = false; state.hudExpanded = false;
             state.players.forEach(p => { p.index = 0; p.wpm = 0; p.result = null; p.markerEl = null; });
             els.mobileInput.value = '';
             els.mobileInput.disabled = true;
@@ -903,6 +935,8 @@
             buildHud();
             els.waitingFinishBanner.classList.add('hidden');
             els.focusOverlay.classList.add('hidden');
+            els.hostEndBtn.classList.toggle('hidden', !state.isHost);
+            els.hostEndBtn.disabled = false;
         }
 
         function renderTextUI() {
@@ -1111,10 +1145,49 @@
                     <div class="hud-track"><div class="hud-fill" style="background:linear-gradient(90deg, ${p.color.glow}, ${p.color.mid});box-shadow:0 0 10px ${p.color.glow}88;"></div></div>
                     <span class="hud-wpm">0 wpm</span>`;
                 els.hudRows.appendChild(row);
+                p.rowEl = row;
                 p.barFillEl = row.querySelector('.hud-fill');
                 p.wpmEl = row.querySelector('.hud-wpm');
                 paintPlayerBar(p);
             });
+
+            if (others.length > 3) {
+                const moreRow = document.createElement('div');
+                moreRow.className = 'hud-more-row';
+                moreRow.id = 'hud-more-row';
+                moreRow.addEventListener('click', () => {
+                    state.hudExpanded = !state.hudExpanded;
+                    reorderHud();
+                });
+                els.hudRows.appendChild(moreRow);
+            }
+            reorderHud();
+        }
+
+        // Keeps the "others" leaderboard live-sorted by progress (furthest
+        // along on top) without ever recreating a row -- it only reorders and
+        // shows/hides the elements buildHud() already created, so each
+        // player's fill-bar keeps animating smoothly instead of snapping every
+        // time someone's position changes. By default only the top 3 are
+        // shown; tapping the "+N more" row reveals everyone.
+        function reorderHud() {
+            const others = [...state.players.values()].filter(p => p.id !== state.myId && p.rowEl);
+            const sorted = others.slice().sort((a, b) => {
+                if (b.index !== a.index) return b.index - a.index;
+                if (b.wpm !== a.wpm) return b.wpm - a.wpm;
+                return a.pos - b.pos;
+            });
+            const showAll = state.hudExpanded || sorted.length <= 3;
+            sorted.forEach((p, i) => {
+                p.rowEl.style.display = (showAll || i < 3) ? '' : 'none';
+                els.hudRows.appendChild(p.rowEl);
+            });
+            const moreRow = document.getElementById('hud-more-row');
+            if (moreRow) {
+                els.hudRows.appendChild(moreRow);
+                const hiddenCount = sorted.length - 3;
+                moreRow.textContent = showAll ? 'show top 3 only ▲' : `+${hiddenCount} more · tap to view all ▼`;
+            }
         }
 
         function paintPlayerBar(p) {
@@ -1129,6 +1202,7 @@
             if (!p) return;
             p.index = index; p.wpm = wpmVal;
             paintPlayerBar(p);
+            reorderHud();
             spawnHudBolt(p.barFillEl, p.color.key);
             if (p.markerEl) { p.markerEl.classList.remove('opp-marker'); p.markerEl.style.boxShadow = ''; }
             const span = document.getElementById(`char-${index}`);
@@ -1284,6 +1358,34 @@
             if (state.isHost) broadcastFromHost(msg); else sendToHost(msg);
         });
 
+        // Called on every client (host included) when the host cuts the race
+        // short. Unlike a personal "give up", this keeps the player's real
+        // in-progress wpm/accuracy and how far through the paragraph they'd
+        // gotten, since they didn't choose to stop -- that progress is what
+        // ranks them against the other still-racing players in the results.
+        function forceFinishSelf() {
+            if (state.finished) return;
+            state.timerActive = false;
+            state.finished = true;
+            els.mobileInput.blur();
+            els.mobileInput.disabled = true;
+            const timeMs = state.startTime ? (performance.now() - state.startTime) : 0;
+            const wpmVal = computeLiveWpm();
+            const accVal = state.totalKeystrokes > 0 ? Math.round((state.correctKeystrokes / state.totalKeystrokes) * 100) : 100;
+            const progress = state.charArray.length > 0 ? (state.currentIndex / state.charArray.length) : 0;
+            const result = { wpm: wpmVal, accuracy: accVal, timeMs, forfeited: false, partial: true, progress };
+            recordPlayerFinish(state.myId, result);
+            const msg = { type: 'finish', from: state.myId, wpm: wpmVal, accuracy: accVal, timeMs, forfeited: false, partial: true, progress };
+            if (state.isHost) broadcastFromHost(msg); else sendToHost(msg);
+        }
+
+        els.hostEndBtn.addEventListener('click', () => {
+            if (!state.isHost || els.hostEndBtn.disabled) return;
+            els.hostEndBtn.disabled = true;
+            broadcastFromHost({ type: 'force-end' });
+            forceFinishSelf();
+        });
+
         function checkRaceComplete() {
             if (!state.myResult) return;
             const others = [...state.players.values()].filter(p => p.id !== state.myId);
@@ -1295,18 +1397,30 @@
             }
         }
 
-        // Ranks every player who has a result: non-forfeited finishers first
-        // (fastest time, then highest wpm as a tiebreak), then forfeits, then
-        // anyone who hasn't finished yet.
+        // Ranks every player who has a result, in three tiers:
+        //  0 - actually finished the paragraph (fastest time, then wpm)
+        //  1 - still racing when the host ended it early (furthest through
+        //      the paragraph first, then wpm as a tiebreak)
+        //  2 - voluntarily gave up
+        // Anyone with no result yet (rare -- only if they left without ever
+        // finishing) sorts last, by original join position.
         function rankPlayers() {
+            const tierOf = r => r.forfeited ? 2 : (r.partial ? 1 : 0);
             return [...state.players.values()].sort((a, b) => {
                 if (!a.result && !b.result) return a.pos - b.pos;
                 if (!a.result) return 1;
                 if (!b.result) return -1;
-                if (a.result.forfeited !== b.result.forfeited) return a.result.forfeited ? 1 : -1;
-                if (a.result.forfeited && b.result.forfeited) return 0;
-                if (a.result.timeMs !== b.result.timeMs) return a.result.timeMs - b.result.timeMs;
-                return b.result.wpm - a.result.wpm;
+                const ta = tierOf(a.result), tb = tierOf(b.result);
+                if (ta !== tb) return ta - tb;
+                if (ta === 0) {
+                    if (a.result.timeMs !== b.result.timeMs) return a.result.timeMs - b.result.timeMs;
+                    return b.result.wpm - a.result.wpm;
+                }
+                if (ta === 1) {
+                    if (b.result.progress !== a.result.progress) return b.result.progress - a.result.progress;
+                    return b.result.wpm - a.result.wpm;
+                }
+                return a.pos - b.pos;
             });
         }
 
@@ -1314,7 +1428,10 @@
             showScreen('results-screen');
             els.waitingFinishBanner.classList.add('hidden');
             const ranked = rankPlayers();
-            const winner = ranked.find(p => p.result && !p.result.forfeited) || null;
+            // A "winner" has to have actually finished the paragraph -- if the
+            // host cut the race short before anyone completed it, there's a
+            // leaderboard by progress below, but no crowned winner up top.
+            const winner = ranked.find(p => p.result && !p.result.forfeited && !p.result.partial) || null;
             const iWon = !!winner && winner.id === state.myId;
             const finisherCount = ranked.filter(p => p.result).length;
 
@@ -1333,30 +1450,43 @@
             }
 
             els.resultCards.innerHTML = '';
+            let rankNum = 0;
             ranked.forEach(p => {
                 if (!p.result && p.connected === false) return; // never finished and already left
+                rankNum++;
                 const isMe = p.id === state.myId;
                 const isWinner = !!winner && p.id === winner.id;
                 const r = p.result;
                 const label = isMe ? 'YOU' : (p.isHost ? 'HOST' : 'PLAYER ' + p.letter);
                 const nameColor = isMe ? 'var(--accent)' : p.color.mid;
                 const avatarStyle = isMe ? '' : `style="background:${p.color.mid}26;border:1px solid ${p.color.mid}66;color:${p.color.mid};"`;
-                const card = document.createElement('div');
-                card.className = 'result-card' + (isWinner ? ' winner' : '');
-                if (isWinner) {
-                    card.style.borderColor = isMe ? 'rgba(6,182,212,0.4)' : (p.color.mid + '66');
-                    card.style.boxShadow = '0 0 30px ' + (isMe ? 'rgba(6,182,212,0.12)' : (p.color.glow + '33'));
-                }
-                card.innerHTML = `
-                    <div class="result-name-row">
-                        <div class="hud-avatar ${isMe ? 'me' : ''}" ${avatarStyle}>${isMe ? 'Y' : p.letter}</div>
-                        <div class="result-name" style="color:${nameColor}">${label}</div>
-                        <svg class="result-crown" style="${isWinner ? 'display:block' : ''}" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16L3 6l5.5 4L12 4l3.5 6L21 6l-2 10H5zm0 2h14v2H5v-2z"></path></svg>
-                    </div>
-                    <div class="result-metric"><span>WPM</span><b>${r ? r.wpm : '\u2014'}</b></div>
-                    <div class="result-metric"><span>Accuracy</span><b>${r ? r.accuracy + '%' : '\u2014'}</b></div>
-                    <div class="result-metric"><span>Time</span><b>${r ? (r.forfeited ? 'gave up' : (r.timeMs / 1000).toFixed(1) + 's') : '\u2014'}</b></div>`;
-                els.resultCards.appendChild(card);
+                // Every row gets a soft glow in that specific player's own
+                // color -- the same color they've had all game, on every
+                // screen -- with the winner's glow turned up a bit further.
+                const baseHex = isMe ? '#06B6D4' : p.color.glow;
+                const glowAlpha = isWinner ? '66' : '2b';
+                const borderAlpha = isWinner ? '80' : '40';
+                const blur = isWinner ? 28 : 16;
+                const row = document.createElement('div');
+                row.className = 'result-row' + (isWinner ? ' winner' : '');
+                row.style.boxShadow = `0 0 ${blur}px ${baseHex}${glowAlpha}`;
+                row.style.borderColor = `${baseHex}${borderAlpha}`;
+                let thirdLabel, thirdValue;
+                if (!r) { thirdLabel = 'TIME'; thirdValue = '\u2014'; }
+                else if (r.forfeited) { thirdLabel = 'STATUS'; thirdValue = 'GAVE UP'; }
+                else if (r.partial) { thirdLabel = 'PROGRESS'; thirdValue = Math.round(r.progress * 100) + '%'; }
+                else { thirdLabel = 'TIME'; thirdValue = (r.timeMs / 1000).toFixed(1) + 's'; }
+                row.innerHTML = `
+                    <div class="result-rank">${rankNum}</div>
+                    <div class="hud-avatar ${isMe ? 'me' : ''}" ${avatarStyle}>${isMe ? 'Y' : p.letter}</div>
+                    <div class="result-row-name" style="color:${nameColor}">${label}</div>
+                    <svg class="result-crown" style="${isWinner ? 'display:block' : ''}" viewBox="0 0 24 24" fill="currentColor"><path d="M5 16L3 6l5.5 4L12 4l3.5 6L21 6l-2 10H5zm0 2h14v2H5v-2z"></path></svg>
+                    <div class="result-row-stats">
+                        <div class="result-row-stat"><span>WPM</span><b>${r ? r.wpm : '\u2014'}</b></div>
+                        <div class="result-row-stat"><span>Acc</span><b>${r ? r.accuracy + '%' : '\u2014'}</b></div>
+                        <div class="result-row-stat"><span>${thirdLabel}</span><b>${thirdValue}</b></div>
+                    </div>`;
+                els.resultCards.appendChild(row);
             });
 
             els.rematchBtn.classList.toggle('hidden', !state.isHost);
