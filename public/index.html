@@ -30,7 +30,6 @@
             overflow-x: hidden;
             min-height: 100vh;
         }
-        /* Animated ambient background */
         .ambient-bg {
             position: fixed; inset: 0; z-index: 0; pointer-events: none;
             background:
@@ -42,7 +41,6 @@
             background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px);
             background-size: 32px 32px;
         }
-        /* Screens */
         .screen {
             position: fixed; inset: 0; z-index: 10;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -59,14 +57,12 @@
         }
         .chat-screen.active { display: flex; }
 
-        /* Typography */
         .brand { font-family: 'Orbitron', sans-serif; font-weight: 900; letter-spacing: 2px; }
         .gradient-text {
             background: linear-gradient(135deg, #22d3ee, #a78bfa);
             -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         }
 
-        /* Inputs */
         .password-input {
             background: rgba(15,21,37,0.8);
             border: 1px solid rgba(255,255,255,0.08);
@@ -95,11 +91,10 @@
             30%,50%,70%{transform:translate3d(-4px,0,0);} 40%,60%{transform:translate3d(4px,0,0);}
         }
 
-        /* Buttons */
         .init-btn {
             font-family: 'Orbitron', sans-serif; font-size: 13px; letter-spacing: 4px;
             color: var(--accent); border: 1.5px solid var(--accent);
-            background: transparent; padding: 18px 52px; border-radius: 10px;
+            background: transparent; padding: 18px 42px; border-radius: 10px;
             cursor: pointer; transition: all 0.3s ease; text-transform: uppercase;
             position: relative; overflow: hidden;
         }
@@ -116,8 +111,11 @@
         .init-btn.race { border-color: #fcd34d; color: #fcd34d; }
         .init-btn.race::before { background: linear-gradient(135deg, rgba(252,211,77,0.15), transparent); }
         .init-btn.race:hover { box-shadow: 0 0 40px rgba(252,211,77,0.18); border-color: #fde68a; }
+        
+        .init-btn.ghost { border-color: #c084fc; color: #c084fc; }
+        .init-btn.ghost::before { background: linear-gradient(135deg, rgba(192,132,252,0.15), transparent); }
+        .init-btn.ghost:hover { box-shadow: 0 0 40px rgba(192,132,252,0.18); border-color: #d8b4fe; }
 
-        /* Chat */
         .chat-messages {
             flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 12px;
             scrollbar-width: thin; scrollbar-color: var(--accent) transparent;
@@ -192,7 +190,6 @@
         .typing-dot:nth-child(2) { animation-delay: -0.16s; }
         @keyframes typingBounce { 0%,80%,100%{transform:scale(0);opacity:0.3;} 40%{transform:scale(1);opacity:1;} }
 
-        /* Typing Modal */
         .typing-modal {
             position: fixed; inset: 0; z-index: 200;
             background: rgba(7,10,18,0.92); backdrop-filter: blur(16px);
@@ -225,7 +222,6 @@
         }
         .close-modal-btn:hover { color: var(--error-color); border-color: var(--error-color); transform: rotate(90deg); }
 
-        /* Difficulty */
         .diff-selector {
             display: flex; background: rgba(255,255,255,0.03);
             border-radius: 14px; padding: 4px; border: 1px solid rgba(255,255,255,0.05);
@@ -241,7 +237,6 @@
             box-shadow: 0 2px 12px rgba(34,211,238,0.08);
         }
 
-        /* Metrics */
         .metric-label {
             font-size: 0.65rem; color: var(--text-dim); font-weight: 700;
             text-transform: uppercase; letter-spacing: 3px; margin-bottom: 4px;
@@ -252,7 +247,6 @@
         }
         .metric-suffix { font-size: 1.4rem; color: var(--text-dim); margin-left: 2px; }
 
-        /* Typing Container — EXACTLY 5 LINES */
         #typing-container {
             font-family: 'Fira Code', monospace; line-height: 1.6;
             --line-height: calc(1.65rem * 2.2);
@@ -368,6 +362,7 @@
         <div class="flex gap-4 flex-wrap justify-center">
             <button class="init-btn" id="init-btn">INIT</button>
             <button class="init-btn race" id="race-btn">RACE</button>
+            <button class="init-btn ghost" id="ghost-btn">GHOST RACE</button>
         </div>
     </div>
 
@@ -376,6 +371,9 @@
         <header class="flex justify-between items-center pb-4 border-b border-white/5 relative z-20">
             <h1 class="text-2xl font-black tracking-tight brand">FLUID<span class="gradient-text">TYPE</span><span class="text-xs text-[#475569] font-normal ml-3 tracking-widest">AI CHAT</span></h1>
             <div class="flex items-center gap-3">
+                <a href="ghost-race.html" class="hidden sm:flex items-center gap-2 px-4 py-2 rounded-xl border border-[#c084fc]/30 text-[#c084fc] text-xs font-bold uppercase tracking-widest hover:bg-[#c084fc]/10 transition-all">
+                    ⚡ Ghost Race
+                </a>
                 <a href="Race.html" class="hidden sm:flex items-center gap-2 px-4 py-2 rounded-xl border border-[#FCD34D]/30 text-[#FCD34D] text-xs font-bold uppercase tracking-widest hover:bg-[#FCD34D]/10 transition-all">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
                     Race
@@ -471,6 +469,7 @@
             initScreen: document.getElementById('init-screen'),
             initBtn: document.getElementById('init-btn'),
             raceBtn: document.getElementById('race-btn'),
+            ghostBtn: document.getElementById('ghost-btn'),
             chatScreen: document.getElementById('chat-screen'),
             chatMessages: document.getElementById('chat-messages'),
             chatInput: document.getElementById('chat-input'),
@@ -505,15 +504,12 @@
                 .trim();
         }
 
-        /* Truncate to a concise paragraph (~60-75% of typical AI output) */
         function truncateToParagraph(text, maxChars = 420) {
             if (text.length <= maxChars) return text;
             const sub = text.substring(0, maxChars);
-            // Prefer ending at a sentence boundary
             const ends = [sub.lastIndexOf('.'), sub.lastIndexOf('?'), sub.lastIndexOf('!')];
             const best = Math.max(...ends);
             if (best > maxChars * 0.4) return sub.substring(0, best + 1);
-            // Fallback to last space
             const space = sub.lastIndexOf(' ');
             if (space > maxChars * 0.4) return sub.substring(0, space) + '.';
             return sub + '...';
@@ -533,7 +529,6 @@
             radio.addEventListener('change', (e) => { if (e.target.checked) state.selectedProvider = e.target.value; });
         });
 
-        /* Password */
         els.passwordInput.addEventListener('input', (e) => {
             const val = e.target.value;
             els.passwordError.classList.remove('show');
@@ -555,8 +550,8 @@
             setTimeout(() => { els.chatScreen.classList.add('active'); els.chatInput.focus(); }, 300);
         });
         els.raceBtn.addEventListener('click', () => { window.location.href = 'Race.html'; });
+        els.ghostBtn.addEventListener('click', () => { window.location.href = 'ghost-race.html'; });
 
-        /* Chat */
         async function sendMessage() {
             const text = els.chatInput.value.trim();
             if (!text) return;
@@ -617,7 +612,6 @@
         els.chatSend.addEventListener('click', sendMessage);
         els.chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessage(); });
 
-        /* Difficulty */
         els.diffButtons.forEach(btn => {
             btn.addEventListener('click', (e) => {
                 els.diffButtons.forEach(b => b.classList.remove('active'));
@@ -712,7 +706,6 @@
             els.mobileInput.focus();
         });
 
-        /* ===== AUTO-SCROLL ENGINE (5-line viewport) ===== */
         function getLineHeight() {
             const c0 = document.getElementById('char-0');
             if (!c0) {
@@ -740,17 +733,14 @@
             const visibleTop = container.scrollTop;
             const visibleHeight = container.clientHeight;
 
-            // If cursor drops below the 4th visible line (keep 1-line buffer at bottom)
             if (charTop + charHeight > visibleTop + visibleHeight - lineHeight * 0.3) {
-                container.scrollTop = charTop - lineHeight * 3; // pin to 4th line (0-indexed 3)
+                container.scrollTop = charTop - lineHeight * 3;
             }
-            // If cursor goes above the 2nd visible line (keep buffer at top)
             else if (charTop < visibleTop + lineHeight * 0.3) {
                 container.scrollTop = Math.max(0, charTop - lineHeight);
             }
         }
 
-        /* ===== INPUT HANDLER ===== */
         els.mobileInput.addEventListener('input', handleTypingInput);
         window.addEventListener('keydown', (e) => {
             if (e.code === 'Space' && e.target === document.body) {
@@ -772,7 +762,6 @@
                 els.startTypingBtn.classList.remove('glowing');
             }
 
-            /* BACKSPACE */
             if (inputLength < state.currentIndex) {
                 const diff = state.currentIndex - inputLength;
                 for (let i = 0; i < diff; i++) {
@@ -790,7 +779,6 @@
                 return;
             }
 
-            /* BLOCKED RECOVERY */
             if (state.isBlocked) {
                 if (inputLength > state.currentIndex) {
                     const typedChar = inputValue[state.currentIndex];
@@ -817,7 +805,6 @@
                 return;
             }
 
-            /* NORMAL TYPING */
             if (state.currentIndex < state.charArray.length && inputLength > state.currentIndex) {
                 const typedChar = inputValue[state.currentIndex];
                 const expectedChar = state.charArray[state.currentIndex];
@@ -864,7 +851,6 @@
             if (state.timerActive) requestAnimationFrame(calculateMetricsLoop);
         }
 
-        /* ===== THUNDER ENGINE ===== */
         const canvas = els.thunderCanvas;
         const ctx = canvas.getContext('2d');
         let particles = [];
